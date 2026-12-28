@@ -114,6 +114,9 @@ func TestEncodeSineADTS(t *testing.T) {
 		total += len(f)
 	}
 
+	// The encoder pads to a constant bit rate (exactly 48000 bps for this
+	// input). This is only a loose sanity check; the hash below pins the
+	// exact output.
 	got := float64(total*8) * sampleRate / float64(len(frames)*1024)
 	if got < 0.5*bitRate || got > 1.1*bitRate {
 		t.Fatalf("output bit rate %.0f bps, want about %d", got, bitRate)

@@ -4,24 +4,23 @@
 // This file contains platform-specific CGO configurations to ensure
 // proper compilation and execution across different architectures.
 //
-// 32-bit ARM (linux,arm / linux,armv7hf) is built in plain C, with no
-// assembly objects linked. History:
-//   - v0.0.1 built with -DARMV7Neon -mfpu=neon and linked the NEON objects;
-//     that crashed on ARMv7HF SoCs such as Axis Artpec-7.
+// 32-bit ARM is built in plain C, with the same flags as every other
+// platform and no assembly linked. History:
+//   - v0.0.1 built with -DARMV7Neon -mfpu=neon and linked prebuilt NEON
+//     objects; that crashed on ARMv7HF SoCs such as Axis Artpec-7.
 //   - v0.0.2 dropped -DARMV7Neon/-mfpu=neon but still linked the NEON
 //     objects (PrePostMDCT_v7.o, R4R8First_v7.o, Radix4FFT_v7.o, ...).
 //     aac_rom.c then builds its tables in the ARMV5E (non-NEON) layout while
 //     the NEON assembly reads them in the ARMV7Neon layout, so the FFT/MDCT
 //     is wrong and every encoded frame is full-scale white noise (ET-411).
 //
-// Using the same flags as other platforms keeps the C tables and the C
-// transform consistent. The .o/.s files are left in the tree unused.
+// The prebuilt objects were removed in v0.0.4. The assembly sources remain
+// (*.s) in external/aacenc/src; any ARM-specific flags or objects must be
+// added together so the C tables and the assembly agree.
 package aacenc
 
 /*
-#cgo linux,arm CFLAGS: -std=gnu99 -Iexternal/aacenc/include -DUSE_DEFAULT_MEM -Wall
-#cgo linux,armv7hf CFLAGS: -std=gnu99 -Iexternal/aacenc/include -DUSE_DEFAULT_MEM -Wall
-#cgo linux,!arm CFLAGS: -std=gnu99 -Iexternal/aacenc/include -DUSE_DEFAULT_MEM -Wall
+#cgo linux CFLAGS: -std=gnu99 -Iexternal/aacenc/include -DUSE_DEFAULT_MEM -Wall
 #cgo darwin CFLAGS: -std=gnu99 -Iexternal/aacenc/include -DUSE_DEFAULT_MEM -Wall
 #include "external/aacenc/src/cmnMemory.c"
 #include "external/aacenc/src/basicop2.c"
