@@ -4,18 +4,23 @@
 // This file contains platform-specific CGO configurations to ensure
 // proper compilation and execution across different architectures.
 //
-// Issue fix: Removed ARMV7Neon flag and -mfpu=neon compiler option
-// for ARM platforms to prevent segmentation faults on ARMv7HF systems
-// like Axis Artpec-7 SoC. These optimizations were causing memory alignment
-// issues and incompatible instruction execution on certain ARM variants.
+// 32-bit ARM is built in plain C, with the same flags as every other
+// platform and no assembly linked. History:
+//   - v0.0.1 built with -DARMV7Neon -mfpu=neon and linked prebuilt NEON
+//     objects; that crashed on ARMv7HF SoCs such as Axis Artpec-7.
+//   - v0.0.2 dropped -DARMV7Neon/-mfpu=neon but still linked the NEON
+//     objects (PrePostMDCT_v7.o, R4R8First_v7.o, Radix4FFT_v7.o, ...).
+//     aac_rom.c then builds its tables in the ARMV5E (non-NEON) layout while
+//     the NEON assembly reads them in the ARMV7Neon layout, so the FFT/MDCT
+//     is wrong and every encoded frame is full-scale white noise (ET-411).
+//
+// The prebuilt objects were removed in v0.0.4. The assembly sources remain
+// (*.s) in external/aacenc/src; any ARM-specific flags or objects must be
+// added together so the C tables and the assembly agree.
 package aacenc
 
 /*
-#cgo linux,arm CFLAGS: -std=gnu99 -Iexternal/aacenc/include -DUSE_DEFAULT_MEM -DARMV5E -DARM_INASM -DARMV5_INASM -DARMV6_INASM -march=armv7-a -mthumb-interwork -mfloat-abi=hard -Wall -D__ARM_ARCH_7A__
-#cgo linux,arm LDFLAGS: -mfloat-abi=hard -L. -l:AutoCorrelation_v5.o -l:CalcWindowEnergy_v5.o -l:band_nrg_v5.o -l:PrePostMDCT_v7.o -l:R4R8First_v7.o -l:Radix4FFT_v7.o
-#cgo linux,armv7hf CFLAGS: -std=gnu99 -Iexternal/aacenc/include -DUSE_DEFAULT_MEM -DARMV5E -DARM_INASM -DARMV5_INASM -DARMV6_INASM -march=armv7-a -mthumb-interwork -mfloat-abi=hard -Wall -D__ARM_ARCH_7A__
-#cgo linux,armv7hf LDFLAGS: -mfloat-abi=hard -L. -l:AutoCorrelation_v5.o -l:CalcWindowEnergy_v5.o -l:band_nrg_v5.o -l:PrePostMDCT_v7.o -l:R4R8First_v7.o -l:Radix4FFT_v7.o
-#cgo linux,!arm CFLAGS: -std=gnu99 -Iexternal/aacenc/include -DUSE_DEFAULT_MEM -Wall
+#cgo linux CFLAGS: -std=gnu99 -Iexternal/aacenc/include -DUSE_DEFAULT_MEM -Wall
 #cgo darwin CFLAGS: -std=gnu99 -Iexternal/aacenc/include -DUSE_DEFAULT_MEM -Wall
 #include "external/aacenc/src/cmnMemory.c"
 #include "external/aacenc/src/basicop2.c"
